@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stardust New Year 2027</title>
+<meta name="claude:search" content="Interactive WebGL New Year scene for 2027: fine stardust over dark water, a violet and magenta night sky, a lit city skyline on the far shore, a large waning crescent moon, Happy New Year written in a line of stardust above the skyline, and fireworks. Drag to orbit, scroll to zoom, tap the sky to launch fireworks, tap the water for ripples, and press Transform to reshape the stardust into 2027, a clock at midnight or two champagne flutes. Particle art, generative greeting card.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=Cormorant+Garamond:ital,wght@0,500;1,500;1,600&family=Jost:wght@400;500&display=swap">
+<style>
+/* One visual world, night only. Layout: the canvas is the page; title block top left, shape list top right,
+   one round control bottom centre, hints and sound in the bottom corners. */
+:root{
+  --night:#0a0420; --snow:#f6eeff; --frost:#cdbbe8; --gold:#ff9bd2; --berry:#e2413a; --pine:#5fd39a;
+  --veil:rgba(22,8,44,.42); --line:rgba(205,187,232,.34);
+  --display:"Cormorant Garamond","Iowan Old Style","Palatino Linotype",Georgia,serif;
+  --ui:"Jost","Avenir Next","Segoe UI",system-ui,sans-serif;
+  --accent:var(--gold);
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{margin:0;background:var(--night);color:var(--snow);font-family:var(--ui);font-size:14px;overflow:hidden;
+  -webkit-font-smoothing:antialiased;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:1.5px solid var(--accent);outline-offset:4px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
+#gl:active{cursor:grabbing}
+.nogl #gl{display:none}
+.nogl body{background:linear-gradient(#0c0530 0,#5a1560 62%,#160a3c 62.2%,#0a0420 100%)}
+.fallback{display:none}
+.nogl .fallback{display:block;position:fixed;left:16px;right:16px;bottom:16%;text-align:center;color:var(--frost);line-height:1.7;letter-spacing:.04em}
+.nogl .act,.nogl .hint,.nogl .tools{display:none}
+</style>
+<canvas id="gl" tabindex="0" role="img" aria-label="Happy New Year, written in a thin line of stardust just above a city skyline at night, under a violet sky with a large waning crescent moon and fireworks. In front, the numerals 2027 glow in stardust above dark water while paper ribbons fall. Drag to orbit, tap the sky for fireworks, press Transform to change the shape."></canvas>
+<p class="fallback">This scene needs WebGL2, which this browser did not provide.<br>Open it in a current browser to see the stardust.</p>
+
+<style>
+.ui{position:fixed;inset:0;pointer-events:none;display:grid;grid-template-rows:auto 1fr auto;padding:20px 22px 16px;
+  background:linear-gradient(180deg,rgba(10,4,32,.42),transparent 150px),linear-gradient(0deg,rgba(10,4,32,.5),transparent 170px)}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.date{margin:0 0 6px;font-size:11px;letter-spacing:.42em;text-transform:uppercase;color:var(--frost)}
+h1{margin:0;font-family:var(--display);font-style:italic;font-weight:600;font-size:clamp(38px,7.4vmin,76px);line-height:.95;letter-spacing:.005em; text-shadow:0 0 28px rgba(255,120,200,.40),0 1px 2px rgba(10,4,32,.8)}
+h1 span{font-style:normal;font-weight:600;font-family:Cinzel,var(--display);font-size:.78em;letter-spacing:.04em;color:var(--accent);transition:color 2.4s}
+h3{margin:5px;font-family:var(--display);font-style:italic;font-weight:400;font-size:clamp(38px,7.4vmin,46px);line-height:.95;letter-spacing:.005em; text-shadow:0 0 28px rgba(255,120,200,.40),0 1px 2px rgba(10,4,32,.8)}
+
+.plate{margin:14px 0 0;max-width:22em;transition:opacity .7s}
+.plate b{display:block;font-weight:500;font-size:11.5px;letter-spacing:.36em;text-transform:uppercase;color:var(--accent);transition:color 2.4s}
+.plate i{display:block;margin-top:5px;font-family:var(--display);font-size:clamp(17px,2.5vmin,21px);line-height:1.25;color:var(--snow);text-shadow:0 0 10px rgba(3,6,13,.9),0 0 3px rgba(3,6,13,.9)}
+.morphing .plate{opacity:0}
+.shapes{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;pointer-events:auto;max-width:100%}
+.shapes button{appearance:none;font:500 11px/1 var(--ui);letter-spacing:.2em;text-transform:uppercase;color:var(--frost);background:var(--veil);
+  border:1px solid var(--line);border-radius:999px;padding:9px 13px 8px;cursor:pointer;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  transition:color .4s,border-color .4s,box-shadow .4s}
+.shapes button:hover{color:var(--snow)}
+.shapes button[aria-current="true"]{color:var(--snow);border-color:var(--accent);box-shadow:0 0 16px -4px var(--accent)}
+.foot{grid-row:3;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end;gap:12px}
+.hint{margin:0;display:flex;flex-direction:column;gap:4px;font-size:11.5px;letter-spacing:.14em;color:var(--frost);text-shadow:0 0 8px #03060d;transition:opacity 1.6s}
+.hint .m{display:none}
+@media (hover:hover) and (pointer:fine){.hint .t{display:none}.hint .m{display:inline}}
+.used .hint{opacity:.38}
+.hint{grid-column:1}.tools{grid-column:3}
+.act{grid-column:2;display:flex;flex-direction:column;align-items:center;gap:9px;pointer-events:auto;width:78px}
+.go{appearance:none;position:relative;width:78px;height:78px;border:0;border-radius:50%;padding:0;cursor:pointer;color:var(--snow);
+  background:radial-gradient(circle at 50% 38%,rgba(255,130,205,.22),rgba(22,8,44,.6) 62%,transparent 73%);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.go:hover{transform:scale(1.06)}
+.go:active{transform:scale(.95)}
+.go svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.go .ring{transform:rotate(-90deg);transform-origin:50% 50%}
+.ring-bg{fill:none;stroke:var(--snow);stroke-opacity:.3;stroke-width:1}
+.ring-fg{fill:none;stroke:var(--accent);stroke-width:2.4;stroke-linecap:round;stroke-dasharray:289;stroke-dashoffset:289;transition:stroke 2.4s}
+.go .star{fill:var(--snow);filter:drop-shadow(0 0 6px var(--accent));transform-origin:50% 50%;transition:transform 1.2s cubic-bezier(.2,.8,.2,1)}
+.go:hover .star{transform:rotate(72deg)}
+.go::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:1px solid var(--accent);opacity:0;animation:breathe 4.6s ease-out infinite}
+.go[aria-disabled="true"]{cursor:default}
+.go[aria-disabled="true"]::after{animation:none}
+@keyframes breathe{0%{opacity:0;transform:scale(.94)}35%{opacity:.55}100%{opacity:0;transform:scale(1.3)}}
+.cap{font-size:11px;letter-spacing:.3em;text-transform:uppercase;text-shadow:0 0 8px #03060d,0 0 3px #03060d;white-space:nowrap}
+.tools{justify-self:end;pointer-events:auto}
+.tools button{appearance:none;white-space:nowrap;font:500 11px/1 var(--ui);letter-spacing:.2em;text-transform:uppercase;color:var(--frost);background:var(--veil);
+  border:1px solid var(--line);border-radius:999px;padding:10px 14px 9px;cursor:pointer;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:color .4s,border-color .4s}
+.tools button[aria-pressed="true"]{color:var(--snow);border-color:var(--accent)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media (max-width:560px){
+  .ui{padding:16px 16px 14px}
+  .shapes{justify-content:flex-start}
+  .shapes button{padding:8px 10px 7px;letter-spacing:.14em;font-size:10.5px}
+  .hint{position:absolute;left:16px;right:16px;bottom:126px;align-items:center;text-align:center;font-size:10.5px;letter-spacing:.1em}
+  .foot{position:relative}
+  .plate{margin-top:10px}
+  .plate i{display:none}
+  .cap .pre{display:none}
+}
+@media (max-height:460px){h1{font-size:34px}.plate i{display:none}.go{width:60px;height:60px}.cap{display:none}}
+</style>
+<main class="ui">
+  <div class="top">
+    <header>
+      <p class="date">January 1</p>
+      <h1>Happy <span>New Year</span></h1>
+      
+      <p class="plate" id="plate"><b id="pname"></b><i id="pline"></i></p>
+    </header>
+    <nav class="shapes" id="shapes" aria-label="Shapes"></nav>
+  </div>
+  <footer class="foot">
+    <h3>Roya & Kurt</h3>
+    <p class="hint" aria-hidden="true">
+      <span>Drag to orbit · <span class="m">scroll</span><span class="t">pinch</span> to zoom</span>
+      <span><span class="m">Click</span><span class="t">Tap</span> the stardust, the sea or the sky</span>
+    </p>
+    <div class="act">
+      <button id="go" class="go" type="button" aria-disabled="false" aria-label="Transform into the clock">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <g class="ring"><circle class="ring-bg" cx="50" cy="50" r="46"/><circle id="ring" class="ring-fg" cx="50" cy="50" r="46"/></g>
+          <path class="star" d="M50 27 L55.4 42.6 L71.9 42.9 L58.7 52.8 L63.5 68.6 L50 59.2 L36.5 68.6 L41.3 52.8 L28.1 42.9 L44.6 42.6 Z"/>
+        </svg>
+      </button>
+      <span class="cap"><span class="pre">Transform · </span><span id="cap">Midnight</span></span>
+    </div>
+    <div class="tools"><button id="snd" type="button" aria-pressed="false">Sound off</button></div>
+  </footer>
+  <p id="live" class="sr" aria-live="polite"></p>
+</main>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const root = document.documentElement;
+const TEST = window.__TEST || null;
+const canvas = $('gl');
+const TAU = Math.PI * 2;
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const mix = (a, b, t) => a + (b - a) * t;
+const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+const coarse = matchMedia('(pointer: coarse)').matches;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mobile = coarse && Math.min(screen.width, screen.height) < 900;
+
+// ───────── the five shapes: name, caption, glow colour, camera, how they sway ─────────
+const ZERO = () => [0, 0, 0];
+const SHAPES = [
+  { id: 'year',     label: '2027',     to: 'into 2027',      name: 'The New Year',         line: 'Four numerals, and nothing written on them yet.', glow: [1.0, 0.42, 0.74], css: '#ff9bd2', c: 2.6, dist: 19,   sc: 1,    planar: true, rot: ZERO },
+  { id: 'midnight', label: 'Midnight', to: 'into the clock', name: 'The Stroke of Twelve', line: 'Both hands meet, and the count begins again.',     glow: [0.62, 0.46, 1.0],  css: '#bfa8ff', c: 3.0, dist: 20,   sc: 0.8,  planar: true, rot: ZERO },
+  { id: 'toast',    label: 'Toast',    to: 'into the toast', name: 'The Toast',            line: 'Raised to everything that has not happened yet.',  glow: [1.0, 0.56, 0.86], css: '#ffb3e6', c: 2.8, dist: 21.5, sc: 0.82,    planar: true, rot: ZERO },
+];
+
+function start(saved) {
+let gl = null;
+try {
+  gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!TEST });
+  if (!gl) throw new Error('no webgl2');
+  run(gl, saved || {});
+} catch (err) {
+  console.error(err);
+  root.classList.add('nogl');
+}
+}
+
+function run(gl, saved) {
+// ───────── GL helpers ─────────
+const extF = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
+function tex(w, h, hdr, filter) {
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  if (hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+  else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return t;
+}
+let HDR = false;
+if (extF) {
+  const t = tex(4, 4, true, gl.LINEAR), f = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  HDR = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f); gl.deleteTexture(t);
+}
+function rt(w, h) {
+  w = Math.max(1, w | 0); h = Math.max(1, h | 0);
+  const t = tex(w, h, HDR, gl.LINEAR), f = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return { tex: t, fbo: f, w, h };
+}
+function freeRT(r) { if (r) { gl.deleteFramebuffer(r.fbo); gl.deleteTexture(r.tex); } }
+function shader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    const log = gl.getShaderInfoLog(s);
+    console.error(log + '\n' + src.split('\n').map((l, i) => (i + 1) + ': ' + l).join('\n'));
+    throw new Error('shader: ' + log);
+  }
+  return s;
+}
+function program(vs, fs) {
+  const p = gl.createProgram();
+  gl.attachShader(p, shader(gl.VERTEX_SHADER, vs));
+  gl.attachShader(p, shader(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('link: ' + gl.getProgramInfoLog(p));
+  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i); u[info.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, info.name); }
+  return { p, u };
+}
+function bindTex(unit, t, loc) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(loc, unit); }
+
+// ───────── shaders ─────────
+const HEAD = `#version 300 es
+precision highp float;
+precision highp int;
+float sqr(float x){ return x*x; }
+float ppow(float x, float y){ return pow(max(x, 0.0), y); }
+`;
+const HASH = `
+uint uhash(uint x){ x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; }
+vec3 h3(uint n){ uint a = uhash(n); uint b = uhash(a ^ 0x9e3779b9u); uint c = uhash(b ^ 0x85ebca6bu);
+  return vec3(float(a >> 8), float(b >> 8), float(c >> 8))*(1.0/16777216.0); }
+`;
+const VS_FULL = HEAD + `
+out vec2 vUv;
+void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); vUv = p; gl_Position = vec4(p*2.0 - 1.0, 0.0, 1.0); }`;
+
+// Background: a violet night sky, crescent moon, stars and a lit city on the far shore; below the horizon, open water.
+const FS_BG = HEAD + `
+in vec2 vUv; out vec4 o;
+uniform mat3 uCamRot; uniform vec3 uCam, uMoon, uGlowCol; uniform vec2 uTan; uniform float uTime, uPixA;
+uniform sampler2D uRefl; uniform vec4 uRip[4]; uniform vec3 uFlash;
+const float TAU = 6.28318530718;
+float hash11(float p){ p = fract(p*0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
+float hash21(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y)*p3.z); }
+float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0 - 2.0*f);
+  return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y); }
+float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ s += a*vnoise(p); p = p*2.03 + vec2(17.1, 9.2); a *= 0.5; } return s; }
+
+// A faint aurora: teal curtains that turn violet as they climb
+vec3 aurora(vec3 rd, float az){
+  vec3 acc = vec3(0.0);
+  float t = uTime;
+  for (int i = 0; i < 3; i++){
+    float fi = float(i);
+    float base = 0.11 + 0.09*fi + 0.045*sin(az*2.0 + t*0.07 + fi*2.1) + 0.025*sin(az*5.0 - t*0.11 + fi);
+    float h = rd.y - base;
+    float rays = 0.55 + 0.45*sin(az*38.0 + 3.0*sin(az*7.0 + t*0.21 + fi) + fi*1.3 + t*0.33);
+    rays *= 0.65 + 0.35*sin(az*91.0 - t*0.5 + fi*4.0);
+    float body = smoothstep(0.0, 0.018, h)*exp(-max(h, 0.0)*(6.5 + 2.5*fi));
+    float mask = 0.5 + 0.5*sin(az + fi*2.4 + t*0.031); mask *= mask;
+    vec3 c = mix(vec3(0.10, 0.85, 0.75), vec3(0.55, 0.25, 1.00), smoothstep(0.03, 0.30, h));
+    acc += c*(body*rays*mask);
+  }
+  return acc*0.14;
+}
+vec3 stars(vec3 rd, float az){
+  vec2 g = vec2(az, asin(clamp(rd.y, -1.0, 1.0)))*(220.0/TAU);
+  vec2 id = floor(g), f = fract(g) - 0.5;
+  float h = hash21(id);
+  if (h < 0.86) return vec3(0.0);
+  vec2 off = (vec2(hash21(id + 7.3), hash21(id + 13.1)) - 0.5)*0.7;
+  float d = length(f - off);
+  float b = sqr((h - 0.86)*7.14);
+  float tw = 0.7 + 0.3*sin(uTime*(1.0 + 4.0*h) + h*90.0);
+  vec3 c = mix(vec3(0.75, 0.86, 1.0), vec3(1.0, 0.86, 0.70), hash21(id + 3.7));
+  return c*(smoothstep(0.075, 0.0, d)*b*tw*1.6);
+}
+// A city on the far shore, all the way round the water: three ranks of towers with lit windows, red beacons
+// on the tall ones, and a string of lights along the waterfront. The tallest tops are lost in the cloud.
+vec3 city(vec3 col, vec2 d2, float az, float e, float soft){
+  float ca = az/TAU + 0.5;
+  float dens = smoothstep(0.30, 0.72, vnoise(d2*2.6 + 4.0));
+  for (int k = 0; k < 3; k++){
+    float fk = float(k), n = 230.0 + 90.0*fk;
+    float s = ca*n, id = floor(s), fx = fract(s);
+    float h1 = hash11(id + fk*91.0), h2 = hash11(id*1.7 + 13.0 + fk*7.0);
+    float ht = (0.010 + 0.026*h1 + dens*(0.020 + 0.085*h1*h1*h1))*(1.0 - 0.24*fk);
+    float wd = 0.55 + 0.40*h2;
+    if (abs(fx - 0.5) < wd*0.5 && e < ht){
+      vec3 body = mix(vec3(0.020, 0.005, 0.034), vec3(0.008, 0.003, 0.020), fk*0.5);
+      float cols = floor(4.0 + 5.0*h2);
+      vec2 wq = vec2(((fx - 0.5)/wd + 0.5)*cols, e/0.0019);
+      vec2 wid = floor(wq), wf = fract(wq);
+      float lit = mix(step(0.74 - 0.22*dens, hash21(wid + id*7.13 + fk*31.0)), 0.30, soft*soft);
+      float wm = smoothstep(0.12, 0.25, wf.x)*smoothstep(0.88, 0.75, wf.x)*smoothstep(0.15, 0.30, wf.y)*smoothstep(0.85, 0.70, wf.y);
+      wm = mix(wm, 0.34, soft);
+      float hue = hash21(wid.yx + id);
+      vec3 wc = mix(vec3(1.0, 0.62, 0.86), hue > 0.5 ? vec3(1.0, 0.86, 0.74) : vec3(0.72, 0.56, 1.0), hue);
+      body += wc*(lit*wm*(0.16 + 0.62*hash21(wid + 3.3)));
+      col = mix(body, col, smoothstep(0.060, 0.118, e)*0.8);
+    }
+    if (h1 > 0.74){
+      vec2 bp = vec2((fx - 0.5)*TAU/n, e - ht - 0.0012);
+      col += vec3(1.0, 0.10, 0.28)*(exp(-dot(bp, bp)*6.0e5)*(0.6 + 0.4*sin(uTime*2.0 + id)));
+    }
+  }
+  float wl = ca*700.0, wh = hash11(floor(wl));
+  vec2 wp = vec2((fract(wl) - 0.5)*TAU/700.0, e - 0.0016);
+  col += mix(vec3(1.0, 0.78, 0.95), vec3(0.50, 0.42, 1.0), wh)*(step(0.35, wh)*exp(-dot(wp, wp)*1.5e6)*1.6);
+  return col;
+}
+vec3 env(vec3 rd, float starK){
+  float y = max(rd.y, 0.0), e = rd.y;
+  vec2 d2 = normalize(rd.xz + vec2(1e-5, 0.0));
+  float az = atan(rd.x, -rd.z);
+  vec3 col = mix(vec3(0.070, 0.011, 0.066), vec3(0.008, 0.003, 0.030), ppow(y, 0.50));
+  float side = 0.5 + 0.5*sin(az + 0.8);                         // pinker to one side, bluer to the other
+  col += mix(vec3(0.115, 0.010, 0.060), vec3(0.028, 0.014, 0.110), side)*ppow(1.0 - y, 8.0);
+  float cl = fbm(d2*3.5 + vec2(0.0, y*14.0));                   // low cloud, lit from below by the city
+  col += mix(vec3(0.105, 0.012, 0.075), vec3(0.035, 0.015, 0.095), side)*(smoothstep(0.40, 0.80, cl)*exp(-y*7.5));
+  float md = max(dot(rd, uMoon), 0.0);
+  vec3 mc = vec3(1.0, 0.86, 0.98);
+  col += mc*(0.012*ppow(md, 8.0) + 0.030*ppow(md, 50.0));
+  vec3 sky0 = col;
+  if (starK > 0.0) col += stars(rd, az)*(starK*smoothstep(0.10, 0.45, y));
+  // the moon: a large waning crescent, lit from below the horizon; the rest of the disc shows faintly by earthshine
+  const float MR = 0.118;
+  const vec3 SUN = vec3(-0.418, -0.215, -0.883);
+  float ma = acos(clamp(dot(rd, uMoon), -1.0, 1.0));
+  float disc = 1.0 - smoothstep(MR - 0.004, MR, ma);
+  vec3 mx = normalize(cross(uMoon, vec3(0.0, 1.0, 0.0))), my = cross(mx, uMoon);
+  vec2 q = vec2(dot(rd, mx), dot(rd, my))/sin(MR);
+  if (disc > 0.0){
+    float z = sqrt(max(1.0 - dot(q, q), 0.0));
+    float alb = 1.0 - 0.45*smoothstep(0.40, 0.62, fbm(q*1.9 + 4.0)) + 0.25*(fbm(q*7.0 + 9.0) - 0.5);
+    float lit = smoothstep(0.0, 0.085, dot(vec3(q, z), SUN));
+    vec3 m = sky0 + mc*alb*(2.8*lit*(0.55 + 0.45*z))*(starK < 0.99 ? 0.8 : 1.0) + vec3(0.010, 0.014, 0.024)*alb*(0.45 + 0.55*z);
+    col = mix(col, m, disc);
+  }
+  vec2 lq = q - normalize(SUN.xy)*0.93;                       // a glow that hugs the lit limb
+  col += mc*((0.10*exp(-dot(lq, lq)*3.0) + 0.04*exp(-dot(lq, lq)*0.7))*step(0.0, dot(rd, uMoon))*(1.0 - 0.7*disc));
+  col = city(col, d2, az, e, starK < 0.99 ? 1.0 : smoothstep(0.30, 0.75, uPixA/0.0019));
+  col += vec3(0.034, 0.006, 0.030)*exp(-abs(e)*22.0);
+  col += uFlash*(0.005 + 0.030*exp(-abs(e)*7.0));
+  return col;
+}
+// The sea: a flat plane whose swell lives in its normal. Nine trains of waves, each fading out once it is finer than a pixel.
+const vec3 HORIZON = vec3(0.040, 0.008, 0.045);
+vec3 ground(vec3 ro, vec3 rd){
+  float t = -ro.y/rd.y;
+  vec2 x = ro.xz + rd.xz*t;
+  float r = length(x);
+  float foot = t*uPixA/max(-rd.y, 0.03);
+  vec2 g = vec2(0.0), d = vec2(0.60, 0.80);
+  float a = 0.060, f = 0.33, lost = 0.0;
+  for (int i = 0; i < 9; i++){
+    float fade = 1.0/(1.0 + sqr(foot*f*1.6));
+    float ph = dot(d, x)*f + uTime*sqrt(f)*1.25 + float(i)*1.7;
+    float c = cos(ph + 0.6*sin(ph));
+    g += d*(a*f*c*fade);
+    lost += sqr(a*f)*(1.0 - fade*fade);
+    d = vec2(d.x*0.454 - d.y*0.891, d.x*0.891 + d.y*0.454);
+    f *= 1.52; a *= 0.74;
+  }
+  float emit = 0.0;
+  for (int i = 0; i < 4; i++){
+    vec4 R = uRip[i];
+    float age = uTime - R.z;
+    if (age < 0.0 || age > 7.0) continue;
+    vec2 dv = x - R.xy; float dd = length(dv) + 1e-3, rad = age*4.5;
+    float w = exp(-sqr(dd - rad)*2.2)*exp(-age*0.8);
+    g += dv/dd*(w*0.32*sin((dd - rad)*7.0));
+    emit += w;
+  }
+  float rough = sqrt(lost);
+  vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
+  float nv = max(dot(n, -rd), 0.0);
+  float F = 0.02 + 0.98*ppow(1.0 - min(nv + rough*0.6, 1.0), 5.0);
+  vec3 rr = reflect(rd, n); rr.y = abs(rr.y) + 0.002; rr = normalize(rr);
+  vec3 sky = env(rr, 0.6);
+  // the stardust in the water: nudged by the swell and drawn out along the line of sight
+  vec2 ruv = vUv + vec2(g.x*0.10, g.y*0.30);
+  float b = 0.004 + 0.05*rough + 0.012*abs(g.y);
+  vec3 pr = texture(uRefl, ruv).rgb*0.30 + texture(uRefl, ruv + vec2(0.0, b)).rgb*0.20 + texture(uRefl, ruv - vec2(0.0, b)).rgb*0.20
+          + texture(uRefl, ruv + vec2(0.0, b*2.2)).rgb*0.15 + texture(uRefl, ruv - vec2(0.0, b*2.2)).rgb*0.15;
+  vec3 deep = vec3(0.0070, 0.0030, 0.0230) + uGlowCol*(0.012/(1.0 + r*r/40.0));
+  vec3 col = mix(deep, sky, F) + pr*(0.30 + 0.70*F);
+  col += (uGlowCol*0.10 + vec3(0.9, 0.5, 1.0)*0.08)*emit;
+  col += uFlash*0.006;
+  col = mix(col, HORIZON, 0.55*sqr(1.0 - exp(-t*0.0040)));
+  return col;
+}
+void main(){
+  vec3 rd = normalize(uCamRot*vec3((vUv*2.0 - 1.0)*uTan, -1.0));
+  vec3 col = rd.y > 0.0005 ? env(rd, 1.0) : ground(uCam, vec3(rd.x, min(rd.y, -0.0005), rd.z));
+  o = vec4(col, 1.0);
+}`;
+
+// Stardust: each grain knows where it sits in the shape it is leaving and in the shape it is becoming
+const VS_DUST = HEAD + `
+layout(location=0) in vec4 aA;
+layout(location=1) in vec4 aCa;
+layout(location=2) in vec4 aB;
+layout(location=3) in vec4 aCb;
+layout(location=4) in vec4 aSeed;
+uniform mat4 uVP; uniform vec3 uCam, uRayO, uRayD;
+uniform float uTime, uMorph, uPx, uFocus, uAper, uMaxPt, uMirror, uPush, uGain;
+uniform vec3 uRotA, uRotB;
+uniform vec4 uPulse[4];
+out vec3 vCol; out float vBk;
+vec3 rotZ(vec3 p, vec3 r){ float c = cos(r.z), s = sin(r.z); vec2 d = p.xy - r.xy; return vec3(r.xy + vec2(d.x*c - d.y*s, d.x*s + d.y*c), p.z); }
+// Ribbons: a grain with a negative size belongs to a paper streamer. It stores only where it sits on the strip
+// (x across, y along); the strip itself is placed here: it falls from high above, a wave runs down its length,
+// it twists as it goes, and it sinks into the sea before starting again.
+vec3 ribbon(vec4 a, out float vis){
+  vis = 1.0;
+  if (a.w >= 0.0) return a.xyz;
+  float id = floor((-a.w - 0.030)*1000.0 + 0.5), ph = id*1.7;
+  float side = mod(id, 2.0) < 0.5 ? -1.0 : 1.0;
+  float T = 13.0 + mod(id*2.3, 5.0);
+  float tt = fract(uTime/T + id*0.61803);
+  float y = a.y + mix(15.5, -8.0, tt);
+  float t = uTime;
+  float grow = 0.55 + 0.45*smoothstep(0.0, 6.0, a.y);              // the free end swings widest
+  float x = side*(5.9 + 2.3*fract(id*0.37)) + 0.9*sin(t*0.23 + ph);
+  float z = (fract(id*0.73) - 0.5)*5.0 + 0.6*cos(t*0.19 + ph*1.3);
+  x += grow*(0.62*sin(y*0.80 - t*1.25 + ph) + 0.22*sin(y*1.9 - t*1.9 + ph*2.1));
+  z += grow*(0.50*cos(y*0.70 - t*1.05 + ph*0.7) + 0.18*cos(y*2.2 - t*1.6 + ph));
+  float tw = y*1.25 - t*0.9 + ph;
+  x += a.x*cos(tw); z += a.x*sin(tw) + a.z;
+  vis = smoothstep(0.0, 0.9, y)*smoothstep(15.5, 12.5, y)*(0.35 + 0.65*abs(cos(tw + 0.5)));
+  return vec3(x, max(y, 0.0), z);
+}
+void main(){
+  float va, vb;
+  vec3 a = rotZ(ribbon(aA, va), uRotA), b = rotZ(ribbon(aB, vb), uRotB);
+  float t = clamp(uMorph*1.5 - aSeed.x*0.5, 0.0, 1.0);
+  float e = t*t*t*(t*(t*6.0 - 15.0) + 10.0);
+  float k = sin(3.14159265*e);
+  vec3 p = mix(a, b, e);
+  // on the way the grains are swept into a rising whirl
+  float ang = k*(0.7 + 2.3*aSeed.y);
+  float ca = cos(ang), sa = sin(ang);
+  p.xz = vec2(p.x*ca - p.z*sa, p.x*sa + p.z*ca);
+  p.xz *= 1.0 + k*(0.3 + 1.5*aSeed.z);
+  p.y += k*(aSeed.w - 0.30)*4.5;
+  float ga = mix(aCa.a, aCb.a, e);
+  // a slow breathing drift
+  float ph = aSeed.x*61.0;
+  p += vec3(sin(uTime*0.9 + ph), sin(uTime*1.1 + ph*1.7), cos(uTime*0.8 + ph*2.3))*(0.018 + 0.03*aSeed.w*ga);
+  // the pointer parts the dust
+  vec3 v = p - uRayO;
+  vec3 dv = v - uRayD*dot(v, uRayD);
+  float dl = length(dv) + 1e-4;
+  float f = uPush*exp(-dl*dl/1.4);
+  p += dv/dl*(f*0.9) + cross(uRayD, dv/dl)*(f*0.6);
+  // waves of light from a tap
+  float flash = 0.0;
+  for (int i = 0; i < 4; i++){
+    float age = uTime - uPulse[i].w;
+    if (age < 0.0 || age > 5.0) continue;
+    vec3 pv = p - uPulse[i].xyz; float d = length(pv) + 1e-4;
+    float w = exp(-sqr(d - age*7.5)*0.9)*exp(-age*0.9);
+    p += pv/d*(w*0.42);
+    flash += w;
+  }
+  p.y = abs(p.y) + 0.02;
+  vec3 col = mix(aCa.rgb, aCb.rgb, e);
+  float gain = mix(0.30, 3.6, ga*ga);
+  float tw = 0.72 + 0.28*sin(uTime*(1.5 + 5.0*aSeed.w) + ph);
+  float glint = ppow(sin(uTime*(0.7 + 1.9*aSeed.y) + aSeed.z*40.0), 24.0);
+  float lum = gain*mix(1.0, tw, ga) + glint*ga*2.5;
+  col = col*(lum*(1.0 - 0.5*k)) + vec3(1.0, 0.62, 0.88)*(k*0.9*ga*ga) + mix(col, vec3(1.0, 0.92, 0.80), 0.5)*(flash*2.4);
+  float dist = length(p - uCam);
+  float base = max(mix(abs(aA.w), abs(aB.w), e)*0.40*(1.0 + flash*0.5)*uPx/dist, 0.01);
+  float coc = uAper*abs(1.0/uFocus - 1.0/dist)*uPx;
+  float sz = sqrt(base*base + coc*coc);
+  float en = ppow(base/sz, 1.7);
+  float px = clamp(sz*2.6, 1.25, uMaxPt);
+  en *= min(1.0, sqr(sz*2.6/1.25));
+  vBk = smoothstep(2.5, 6.0, coc/base);
+  vCol = col*(en*uGain*mix(va, vb, e));
+  if (uMirror < 0.0) vCol *= 0.8;
+  gl_Position = uVP*vec4(p.x, p.y*uMirror, p.z, 1.0);
+  gl_PointSize = px;
+}`;
+const FS_SPRITE = HEAD + `
+in vec3 vCol; in float vBk; out vec4 o;
+void main(){
+  vec2 q = gl_PointCoord*2.0 - 1.0;
+  float r2 = dot(q, q);
+  if (r2 > 1.0) discard;
+  float r = sqrt(r2);
+  float g = exp(-r2*6.5);
+  float disc = (1.0 - smoothstep(0.80, 1.0, r))*(0.70 + 0.45*smoothstep(0.45, 0.92, r))*0.30;
+  o = vec4(vCol*mix(g, disc, vBk), 1.0);
+}`;
+
+// Snow: flakes live in a box that travels with the camera
+const VS_SNOW = HEAD + HASH + `
+uniform mat4 uVP; uniform vec3 uCam, uGlowCol; uniform float uTime, uPx, uFocus, uAper, uMaxPt;
+out vec3 vCol; out float vBk;
+const vec3 BOX = vec3(46.0, 24.0, 46.0);
+void main(){
+  uint id = uint(gl_VertexID);
+  vec3 h = h3(id), h2 = h3(id + 77777u);
+  vec3 p = h*BOX;
+  p.y -= uTime*(0.7 + 0.9*h2.x);
+  p.x += uTime*0.35 + sin(uTime*(0.4 + h2.y) + h2.z*6.28)*0.55;
+  p.z += uTime*0.10 + cos(uTime*(0.3 + h2.z) + h2.x*6.28)*0.55;
+  vec3 c = vec3(uCam.x, BOX.y*0.5, uCam.z);
+  p = mod(p - c + BOX*0.5, BOX) - BOX*0.5 + c;
+  float dist = length(p - uCam);
+  float base = (0.012 + 0.022*h2.y)*uPx/dist;
+  float coc = uAper*abs(1.0/uFocus - 1.0/dist)*uPx;
+  float sz = sqrt(base*base + coc*coc);
+  float en = ppow(base/sz, 1.6);
+  float px = clamp(sz*2.6, 1.6, uMaxPt);
+  en *= min(1.0, sqr(sz*2.6/1.6));
+  vBk = smoothstep(1.6, 4.0, coc/base);
+  vec3 q = p - vec3(0.0, 4.5, 0.0);
+  vec3 col = vec3(0.78, 0.62, 1.0)*0.45 + uGlowCol*(1.6/(1.0 + dot(q, q)/14.0));
+  float fade = smoothstep(0.0, 1.5, p.y)*smoothstep(BOX.y, BOX.y - 3.0, p.y)*smoothstep(0.6, 2.0, dist);
+  vCol = col*(en*fade);
+  gl_Position = uVP*vec4(p, 1.0);
+  gl_PointSize = px;
+}`;
+
+// Fireworks: eight shells. Each climbs as a rocket, then opens as a peony, a ring or a willow; every spark is drawn five times along its trail
+const VS_FW = HEAD + HASH + `
+uniform mat4 uVP; uniform vec3 uCam; uniform float uTime, uPx, uMaxPt, uMirror;
+uniform vec4 uFw[8]; uniform vec3 uFwCol[8]; uniform float uFwK[8];
+out vec3 vCol; out float vBk;
+const int PER = 1500;
+void main(){
+  int bi = gl_VertexID / PER, li = gl_VertexID - bi*PER;
+  int lag = li - (li/5)*5, pid = li/5;
+  vec4 f = uFw[bi];
+  float kind = uFwK[bi];
+  float age = uTime - f.w - float(lag)*0.04;
+  vBk = 0.0; vCol = vec3(0.0);
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0;
+  vec3 p, col; float szw;
+  if (age < 0.0){
+    if (age < -0.75 || pid >= 26) return;
+    float s = float(pid)/26.0;
+    p = f.xyz + vec3(0.22*sin(age*9.0 + f.x), age*15.0 - s*1.3, 0.0);
+    col = vec3(1.0, 0.72, 0.38)*((1.0 - s)*1.8);
+    szw = 0.06;
+  } else {
+    if (age > 4.5) return;
+    vec3 h = h3(uint(pid*13 + bi*7919 + 5));
+    float z = h.x*2.0 - 1.0, a = h.y*6.2831853, rr = sqrt(max(1.0 - z*z, 0.0));
+    vec3 dir = vec3(rr*cos(a), z, rr*sin(a));
+    float speed = 7.5*(0.55 + 0.45*sqrt(h.z)), grav = 0.5, fade = 0.95;
+    if (pid - (pid/3)*3 == 0) speed *= 0.5;
+    if (kind > 0.5 && kind < 1.5){
+      dir = normalize(vec3(cos(a), (h.x - 0.5)*0.10, sin(a)));
+      float ta = 0.9 + 0.5*sin(f.z*3.0), ct = cos(ta), st = sin(ta);
+      dir = vec3(dir.x, dir.y*ct - dir.z*st, dir.y*st + dir.z*ct);
+      speed = 7.0*(pid - (pid/3)*3 == 0 ? 0.55 : 1.0);
+    } else if (kind > 1.5){ speed *= 0.85; grav = 1.0; fade = 0.6; }
+    p = f.xyz + dir*(speed*(1.0 - exp(-1.3*age))/1.3) + vec3(0.0, -grav*age*age, 0.0);
+    float crackle = (age > 1.6 && kind < 1.5) ? step(0.5, fract(h.z*37.0 + age*(6.0 + 9.0*h.x))) : 1.0;
+    float br = exp(-age*fade)*(1.0 - float(lag)*0.19)*crackle*smoothstep(4.5, 3.0, age);
+    col = mix(uFwCol[bi], vec3(1.0, 0.95, 0.85), exp(-age*3.5))*(br*7.0);
+    szw = 0.085*(1.0 - float(lag)*0.12);
+  }
+  if (p.y < 0.0) return;
+  float sz = szw*uPx/length(p - uCam);
+  vCol = col*min(1.0, sqr(sz*2.6/1.6))*(uMirror < 0.0 ? 0.7 : 1.0);
+  gl_Position = uVP*vec4(p.x, p.y*uMirror, p.z, 1.0);
+  gl_PointSize = clamp(sz*2.6, 1.6, uMaxPt);
+}`;
+
+// The greeting: grains laid out as lettering on a banner that hangs in the sky and trails after the camera.
+// One grain in five keeps falling out of the letters and returning.
+const VS_SKY = HEAD + `
+layout(location=0) in vec4 aP;
+layout(location=1) in vec4 aSeed;
+uniform mat4 uVP; uniform vec3 uCam, uAnchor, uRight, uFlash; uniform float uTime, uPx, uMaxPt, uMirror, uScale, uReveal;
+out vec3 vCol; out float vBk;
+void main(){
+  float fall = step(0.80, aSeed.x);
+  float cyc = fract(uTime*(0.05 + 0.06*aSeed.y) + aSeed.z);
+  vec2 q = aP.xy;
+  q.y += 0.030*sin(uTime*0.55 + q.x*3.0);
+  q += 0.010*vec2(sin(uTime*0.9 + aSeed.x*60.0), cos(uTime*0.7 + aSeed.y*60.0));
+  q.y -= fall*cyc*cyc*0.50; q.x += fall*cyc*0.14*(aSeed.w - 0.3);
+  vec3 p = uAnchor + uRight*(q.x*uScale) + vec3(0.0, q.y*uScale, 0.0) + vec3(uRight.z, 0.0, -uRight.x)*aP.z;
+  float rv = smoothstep(0.0, 0.14, uReveal*1.3 - (aP.x*0.5 + 0.5));
+  float tw = 0.65 + 0.35*sin(uTime*(1.5 + 5.0*aSeed.w) + aSeed.x*90.0);
+  float glint = ppow(sin(uTime*(0.6 + 1.7*aSeed.y) + aSeed.z*40.0), 26.0);
+  vec3 col = mix(vec3(1.0, 0.60, 0.86), vec3(1.0, 0.95, 0.98), aSeed.w);
+  col = (col*(1.05*tw + glint*3.6)*(1.0 - 0.85*fall*cyc) + uFlash*0.10)*rv;
+  float sz = aP.w*(1.0 - 0.5*fall*cyc)*uPx/length(p - uCam);
+  vBk = 0.0;
+  vCol = col*min(1.0, sqr(sz*2.6/1.25))*(uMirror < 0.0 ? 0.6 : 1.0);
+  gl_Position = uVP*vec4(p.x, p.y*uMirror, p.z, 1.0);
+  gl_PointSize = clamp(sz*2.6, 1.25, uMaxPt);
+}`;
+
+// Bloom and the final grade
+const FS_DOWN = HEAD + `
+in vec2 vUv; out vec4 o; uniform sampler2D uTex; uniform vec2 uTexel; uniform float uFirst;
+vec3 pre(vec3 c){ if (uFirst < 0.5) return c; c = min(c, vec3(40.0)); float l = max(c.r, max(c.g, c.b)); return c*(max(l - 0.55, 0.0)/max(l, 1e-4)); }
+void main(){
+  vec2 t = uTexel;
+  vec3 a = pre(texture(uTex, vUv + t*vec2(-2.0, -2.0)).rgb), b = pre(texture(uTex, vUv + t*vec2(0.0, -2.0)).rgb), c = pre(texture(uTex, vUv + t*vec2(2.0, -2.0)).rgb);
+  vec3 d = pre(texture(uTex, vUv + t*vec2(-2.0, 0.0)).rgb), e = pre(texture(uTex, vUv).rgb), f = pre(texture(uTex, vUv + t*vec2(2.0, 0.0)).rgb);
+  vec3 g = pre(texture(uTex, vUv + t*vec2(-2.0, 2.0)).rgb), h = pre(texture(uTex, vUv + t*vec2(0.0, 2.0)).rgb), i = pre(texture(uTex, vUv + t*vec2(2.0, 2.0)).rgb);
+  vec3 j = pre(texture(uTex, vUv + t*vec2(-1.0, -1.0)).rgb), k = pre(texture(uTex, vUv + t*vec2(1.0, -1.0)).rgb);
+  vec3 l = pre(texture(uTex, vUv + t*vec2(-1.0, 1.0)).rgb), m = pre(texture(uTex, vUv + t*vec2(1.0, 1.0)).rgb);
+  o = vec4(e*0.125 + (a + c + g + i)*0.03125 + (b + d + f + h)*0.0625 + (j + k + l + m)*0.125, 1.0);
+}`;
+const FS_UP = HEAD + `
+in vec2 vUv; out vec4 o; uniform sampler2D uTex; uniform vec2 uTexel; uniform float uK;
+void main(){
+  vec2 t = uTexel;
+  vec3 s = texture(uTex, vUv).rgb*4.0;
+  s += (texture(uTex, vUv + vec2(t.x, 0.0)).rgb + texture(uTex, vUv - vec2(t.x, 0.0)).rgb + texture(uTex, vUv + vec2(0.0, t.y)).rgb + texture(uTex, vUv - vec2(0.0, t.y)).rgb)*2.0;
+  s += texture(uTex, vUv + t).rgb + texture(uTex, vUv - t).rgb + texture(uTex, vUv + vec2(t.x, -t.y)).rgb + texture(uTex, vUv + vec2(-t.x, t.y)).rgb;
+  o = vec4(s*(uK/16.0), 1.0);
+}`;
+const FS_FINAL = HEAD + `
+in vec2 vUv; out vec4 o; uniform sampler2D uScene, uBloom; uniform float uTime, uExpo;
+vec3 aces(vec3 x){ return clamp((x*(2.51*x + 0.03))/(x*(2.43*x + 0.59) + 0.14), 0.0, 1.0); }
+float hash21(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y)*p3.z); }
+void main(){
+  vec2 c = vUv - 0.5; float r2 = dot(c, c);
+  vec2 ca = c*(r2*0.010);
+  vec3 s = vec3(texture(uScene, vUv + ca).r, texture(uScene, vUv).g, texture(uScene, vUv - ca).b);
+  vec3 col = (s + texture(uBloom, vUv).rgb*0.22)*uExpo;
+  col *= mix(1.0, 0.42, smoothstep(0.10, 0.62, r2));
+  col = pow(aces(col), vec3(1.0/2.2));
+  col += (hash21(gl_FragCoord.xy + fract(uTime)*91.7) - 0.5)*(2.5/255.0);
+  o = vec4(col, 1.0);
+}`;
+
+const pBG = program(VS_FULL, FS_BG), pDust = program(VS_DUST, FS_SPRITE), pSnow = program(VS_SNOW, FS_SPRITE), pFw = program(VS_FW, FS_SPRITE), pSky = program(VS_SKY, FS_SPRITE);
+const pDown = program(VS_FULL, FS_DOWN), pUp = program(VS_FULL, FS_UP), pFinal = program(VS_FULL, FS_FINAL);
+const emptyVAO = gl.createVertexArray();
+
+// ───────── building the shapes out of grains ─────────
+const N = TEST && TEST.n ? TEST.n : (mobile ? 80000 : 170000);
+const SNOW_N = mobile ? 1800 : 3600;
+const FW_N = 8 * 1500, SKY_N = mobile ? 6500 : 10000;
+function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// the palette of a city night: the 'gold' of this scene is neon rose, its 'champagne' a pale lavender
+const GOLD = [1.0, 0.46, 0.76], CHAMP = [0.94, 0.80, 1.0], RED = [1.0, 0.20, 0.50], ICE = [0.62, 0.55, 1.0], SILVER = [0.90, 0.86, 1.0], ROSE = [1.0, 0.16, 0.42], TEAL = [0.25, 0.78, 1.0], VIOLET = [0.62, 0.40, 1.0], WHITE = [1, 1, 1];
+const PARTY = [ROSE, TEAL, GOLD, VIOLET, ICE, RED];
+const SERIF = '"Cormorant Garamond", Georgia, "Times New Roman", serif', CAPS = 'Cinzel, "Times New Roman", Times, serif';
+
+function Builder(seed) {
+  const P = new Float32Array(N * 4), C = new Uint8Array(N * 4), R = rng(seed);
+  const B = { P, C, R, i: 0 };
+  B.g = () => Math.sqrt(-2 * Math.log(1 - R() * 0.9999)) * Math.cos(TAU * R());
+  B.put = (x, y, z, s, c, a, k) => {
+    if (B.i >= N) return;
+    const j = B.i++ * 4; k = k === undefined ? 1 : k;
+    P[j] = x; P[j + 1] = y; P[j + 2] = z; P[j + 3] = s;
+    C[j] = clamp(c[0] * k, 0, 1) * 255; C[j + 1] = clamp(c[1] * k, 0, 1) * 255; C[j + 2] = clamp(c[2] * k, 0, 1) * 255; C[j + 3] = clamp(a, 0, 1) * 255;
+  };
+  B.sph = () => { const z = R() * 2 - 1, a = R() * TAU, r = Math.sqrt(1 - z * z); return [r * Math.cos(a), z, r * Math.sin(a)]; };
+  return B;
+}
+const lerp3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
+const KEY = (() => { const l = Math.hypot(-0.4, 0.7, 0.6); return [-0.4 / l, 0.7 / l, 0.6 / l]; })();
+
+// Lettering: draw the words, keep every inked pixel (and note which lie on the outline), then scatter grains over them
+function textMask(lines, font, w, h, lineH) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.font = font;
+  lines.forEach((s, k) => x.fillText(s, w / 2, lineH * (k + 0.8)));
+  const d = x.getImageData(0, 0, w, h).data, fill = [], edge = [];
+  let x0 = w, x1 = 0, y0 = h, y1 = 0;
+  const A = (i, j) => d[(j * w + i) * 4 + 3];
+  for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) {
+    if (A(i, j) < 128) continue;
+    (A(i - 1, j) < 128 || A(i + 1, j) < 128 || A(i, j - 1) < 128 || A(i, j + 1) < 128 ? edge : fill).push(i, j);
+    if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j;
+  }
+  const half = Math.max(1, (x1 - x0) / 2);
+  return { fill, edge, cx: (x0 + x1) / 2, y1, half, hgt: Math.max(0.01, (y1 - y0) / half) };
+}
+function maskPoint(m, R, edgeP) {                        // → [across −1…1, up from the baseline in the same units, on the outline?]
+  if (!m.fill.length && !m.edge.length) return [R() * 2 - 1, R() * 0.6, false];
+  const src = (R() < edgeP && m.edge.length) || !m.fill.length ? m.edge : m.fill, k = ((R() * (src.length >> 1)) | 0) * 2;
+  return [(src[k] + R() - m.cx) / m.half, (m.y1 - src[k + 1] - R() + 1) / m.half, src === m.edge];
+}
+function ball(B, n, cx, cy, cz, rad, col, sz, a) {
+  for (let i = 0; i < n; i++) {
+    const d = B.sph(), nd = d[0] * KEY[0] + d[1] * KEY[1] + d[2] * KEY[2], hot = nd > 0.93;
+    B.put(cx + d[0] * rad, cy + d[1] * rad, cz + d[2] * rad, sz, hot ? WHITE : col, hot ? 0.9 : a, hot ? 1 : 0.30 + 0.70 * Math.max(nd, 0) ** 1.5);
+  }
+}
+function star(B, n, cx, cy, cz, Ro, Ri, col, sz) {
+  const R = B.R;
+  for (let i = 0; i < n; i++) {
+    if (R() < 0.16) {
+      const a = Math.floor(R() * 8) / 8 * TAU + TAU / 16, s = R() ** 2 * Ro * 2.6 + Ro * 0.2;
+      B.put(cx + Math.cos(a) * s, cy + Math.sin(a) * s, cz + B.g() * 0.02, sz * 0.7, col, 0.75, 1 - s / (Ro * 3.2));
+      continue;
+    }
+    const j = Math.floor(R() * 10), a0 = j / 10 * TAU + Math.PI / 2, a1 = (j + 1) / 10 * TAU + Math.PI / 2;
+    const r0 = j % 2 ? Ri : Ro, r1 = j % 2 ? Ro : Ri, s = R() < 0.3 ? 1 : Math.sqrt(R()), t = R();
+    const x = (Math.cos(a0) * r0 * (1 - t) + Math.cos(a1) * r1 * t) * s, y = (Math.sin(a0) * r0 * (1 - t) + Math.sin(a1) * r1 * t) * s;
+    B.put(cx + x, cy + y, cz + (R() * 2 - 1) * Ro * 0.30 * (1 - s), sz, lerp3(WHITE, col, s), 1.0 - 0.25 * s, 1);
+  }
+}
+function dust(B, cx, cy, cz, rx, ry, rz, col) {          // whatever grains remain drift round the shape as a thin halo of motes
+  const R = B.R;
+  while (B.i < N) {
+    const d = B.sph(), r = 0.5 + 1.5 * R() * R(), y = cy + d[1] * ry * r;
+    if (y < 0.3) continue;
+    B.put(cx + d[0] * rx * r, y, cz + d[2] * rz * r, 0.014 + 0.024 * R(), lerp3(col, WHITE, R() * 0.5), 0.22 + 0.55 * R() * R() * R());
+  }
+}
+
+function buildYear(B) {
+  const R = B.R, m = textMask(['2027'], '600 300px ' + CAPS, 1100, 400, 400), HW = 5.4, y0 = 0.55, D = 0.36;
+  for (let i = 0, n = N * 0.60 | 0; i < n; i++) {         // the numerals as wire: stacked outlines, with only a scatter of grains across the faces
+    const p = maskPoint(m, R, 0.80), front = R() < 0.64, hgt = clamp(p[1] / m.hgt, 0, 1);
+    const z = p[2] ? (Math.round(R() * 6) / 3 - 1) * D : (front ? D : -D) + B.g() * 0.015, rim = p[2] && Math.abs(z) > D * 0.78;   // outlines stacked in seven layers
+    const c = lerp3(GOLD, CHAMP, hgt * hgt);
+    B.put(p[0] * HW, y0 + p[1] * HW, z, 0.030 + 0.02 * R(), rim ? lerp3(c, WHITE, 0.5) : c, rim ? 0.44 : p[2] ? 0.30 : front ? 0.16 + 0.14 * hgt : 0.10, p[2] && !rim ? 0.55 : 1);
+  }
+  for (let i = 0, n = N * 0.03 | 0; i < n; i++) { const p = maskPoint(m, R, 1); B.put(p[0] * HW, y0 + p[1] * HW, D + 0.04, 0.07, i % 4 ? CHAMP : WHITE, 0.85); }
+  for (let i = 0, n = N * 0.13 | 0; i < n; i++) {         // ten paper streamers; the shader lets them fall and ripple
+    const j = i % 10, edge = R() < 0.3, u = edge ? (R() < 0.5 ? -0.17 : 0.17) : (R() * 2 - 1) * 0.17;
+    B.put(u, R() * 6.5, B.g() * 0.01, -(0.030 + j * 0.001), PARTY[j % 6], edge ? 0.74 : 0.56);
+  }
+  for (let i = 0, n = N * 0.05 | 0; i < n; i++) B.put((R() * 2 - 1) * 8.2, 0.5 + R() * 6.6, (R() * 2 - 1) * 3, 0.05, PARTY[i % 6], 0.7);    // confetti
+  dust(B, 0, 3.4, 0, 7.0, 3.6, 3.4, GOLD);
+}
+
+function buildClock(B) {
+  const R = B.R, cy = 3.75, RAD = 2.95;
+  for (let i = 0, n = N * 0.20 | 0; i < n; i++) {         // the case: a heavy ring inside a fine one
+    const th = R() * TAU, ph = R() * TAU, outer = R() < 0.42, tr = outer ? 0.05 : 0.11, r = (outer ? RAD + 0.30 : RAD) + tr * Math.cos(ph), hl = Math.max(0, Math.cos(th - 2.2)) ** 4;
+    B.put(Math.cos(th) * r, cy + Math.sin(th) * r, tr * Math.sin(ph), 0.036, hl > 0.7 ? lerp3(GOLD, WHITE, 0.6) : GOLD, 0.40 + 0.3 * hl, 0.5 + 0.7 * hl + 0.3 * Math.max(Math.sin(ph), 0));
+  }
+  for (let i = 0, n = N * 0.09 | 0; i < n; i++) {         // sixty minutes
+    const j = Math.floor(R() * 60), major = j % 5 === 0, a = j / 60 * TAU, r = RAD - 0.22 - R() * (major ? 0.34 : 0.14), w = B.g() * (major ? 0.022 : 0.010);
+    B.put(Math.cos(a) * r - Math.sin(a) * w, cy + Math.sin(a) * r + Math.cos(a) * w, 0.05, 0.034, major ? CHAMP : SILVER, major ? 0.62 : 0.40);
+  }
+  [['XII', 0, 1, 0.46], ['III', 1, 0, 0.30], ['VI', 0, -1, 0.26], ['IX', -1, 0, 0.26]].forEach(q => {
+    const m = textMask([q[0]], '600 150px ' + CAPS, 460, 200, 200);
+    for (let i = 0, n = N * 0.033 | 0; i < n; i++) { const p = maskPoint(m, R, 0.3); B.put(q[1] * 1.95 + p[0] * q[3], cy + q[2] * 1.95 + (p[1] - m.hgt / 2) * q[3], 0.04, 0.034, CHAMP, p[2] ? 0.66 : 0.48); }
+  });
+  for (let i = 0, n = N * 0.08 | 0; i < n; i++) { const th = R() * TAU, r = (RAD - 0.25) * Math.sqrt(R()); B.put(Math.cos(th) * r, cy + Math.sin(th) * r, -0.12, 0.03, [0.46, 0.26, 0.82], 0.14); }
+  for (let i = 0, n = N * 0.06 | 0; i < n; i++) { const s = R() * 1.18 - 0.18; B.put((R() * 2 - 1) * mix(0.085, 0.018, Math.max(s, 0)), cy + s * 2.45, 0.15, 0.036, lerp3(CHAMP, WHITE, 0.5), 0.75); }     // minute hand, at twelve
+  for (let i = 0, n = N * 0.06 | 0; i < n; i++) { const s = R(), w = s < 0.7 ? mix(0.11, 0.21, s / 0.7) : mix(0.21, 0, (s - 0.7) / 0.3); B.put((R() * 2 - 1) * w, cy + s * 1.6, 0.09, 0.036, GOLD, 0.62); }   // hour hand, at twelve
+  ball(B, N * 0.02 | 0, 0, cy, 0.17, 0.17, GOLD, 0.034, 0.6);
+  for (let i = 0, n = N * 0.045 | 0; i < n; i++) {        // the chime, drawn as arcs
+    const side = i & 1 ? -1 : 1, ring = Math.floor(R() * 3), a = (R() - 0.5) * 1.0, d = RAD + 0.95 + ring * 0.55;
+    B.put(side * Math.cos(a) * d, cy + Math.sin(a) * d, B.g() * 0.04, 0.03, CHAMP, 0.55 - ring * 0.12, 1 - Math.abs(a) * 1.6);
+  }
+  dust(B, 0, cy, 0, 4.6, 3.2, 2.6, ICE);
+}
+
+function buildToast(B) {
+  const R = B.R, tilt = 0.17, BASE = 0.35, STEM = 2.1, BOWL = 3.3, ct = Math.cos(tilt), st = Math.sin(tilt);
+  const prof = s => 0.07 + 0.60 * Math.sqrt(Math.sin(Math.PI / 2 * Math.min(1, s * 2.4))) * (1 - 0.16 * Math.max(0, s - 0.42) / 0.58);
+  const put = (side, lx, ly, lz, sz, c, a, k) => B.put(side * 1.45 + lx * ct - ly * side * st, BASE + lx * side * st + ly * ct, lz, sz, c, a, k);
+  for (const side of [-1, 1]) {                           // two flutes, leaning in until the rims touch
+    for (let i = 0, n = N * 0.03 | 0; i < n; i++) { const th = R() * TAU, r = R() < 0.25 ? 0.8 : 0.8 * Math.sqrt(R()); put(side, Math.cos(th) * r, 0.02 + 0.10 * (1 - r / 0.8) ** 2, Math.sin(th) * r, 0.034, SILVER, r === 0.8 ? 0.55 : 0.26); }
+    for (let i = 0, n = N * 0.02 | 0; i < n; i++) { const th = R() * TAU, y = R() * STEM, r = 0.045 + 0.05 * Math.exp(-((y - STEM * 0.5) ** 2) * 60); put(side, Math.cos(th) * r, y, Math.sin(th) * r, 0.032, SILVER, 0.34); }
+    for (let i = 0, n = N * 0.17 | 0; i < n; i++) {
+      const rim = R() < 0.10, w = R(), s = rim ? 1 - R() * 0.012 : w < 0.30 ? Math.round(R() * 14) / 14 : R(), th = w > 0.45 ? Math.round(R() * 26) / 26 * TAU : R() * TAU, r = prof(s), hl = Math.max(0, Math.cos(th - 0.9)) ** 3;
+      put(side, Math.cos(th) * r, STEM + s * BOWL, Math.sin(th) * r, 0.034, hl > 0.8 ? WHITE : lerp3(ICE, SILVER, R()), rim ? 0.70 : 0.16 + 0.30 * hl, rim ? 1 : 0.55 + 0.5 * hl);
+    }
+    for (let i = 0, n = N * 0.12 | 0; i < n; i++) {       // champagne
+      const top = R() < 0.2, s = top ? 0.72 : R() * 0.72, th = R() * TAU, r = prof(s) * 0.9 * Math.sqrt(R());
+      put(side, Math.cos(th) * r, STEM + s * BOWL, Math.sin(th) * r, 0.034, lerp3([1.0, 0.34, 0.62], CHAMP, s / 0.72), top ? 0.46 : 0.22, 0.6 + 0.4 * R());
+    }
+    for (let i = 0, n = N * 0.05 | 0; i < n; i++) {       // bubbles, in threads, then loose above the rim
+      const j = Math.floor(R() * 5), s = R() ** 0.8 * 1.3, w = 0.03 + Math.max(0, s - 0.72) * 0.7;
+      put(side, 0.18 * Math.cos(j * 2.4) + B.g() * w, STEM + BOWL * (0.05 + s), 0.18 * Math.sin(j * 2.4) + B.g() * w, 0.02 + 0.03 * R() * R(), R() < 0.5 ? WHITE : CHAMP, 0.85, 1 - 0.4 * Math.max(0, s - 1));
+    }
+  }
+  const ky = BASE + (STEM + BOWL) * ct + 0.1;
+  star(B, N * 0.04 | 0, 0, ky, 0.1, 0.48, 0.19, [1.0, 0.86, 0.96], 0.05);
+  for (let i = 0, n = N * 0.03 | 0; i < n; i++) { const d = B.sph(), r = 0.4 + R() ** 2 * 1.7; B.put(d[0] * r, ky + d[1] * r, d[2] * r * 0.6, 0.03, CHAMP, 0.85, 1 - r / 2.4); }
+  dust(B, 0, 3.6, 0, 4.6, 3.4, 3.2, CHAMP);
+}
+
+// The greeting in the sky: one line, thinly sown
+function buildSky(lines, w, h, lineH) {
+  const R = rng(4242), m = textMask(lines, 'italic 600 200px ' + SERIF, w, h, lineH), P = new Float32Array(SKY_N * 4);
+  for (let i = 0; i < SKY_N; i++) {
+    const p = maskPoint(m, R, 0.62), big = R() < 0.05;
+    P[i * 4] = p[0]; P[i * 4 + 1] = p[1] - m.hgt / 2 - 0.06 * p[0] * p[0]; P[i * 4 + 2] = (R() * 2 - 1) * 0.5; P[i * 4 + 3] = big ? 0.085 : 0.024 + 0.026 * R();
+  }
+  const vao = gl.createVertexArray(), buf = gl.createBuffer();
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, P, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, seedBuf); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
+  gl.bindVertexArray(null);
+  return vao;
+}
+
+const builders = [buildYear, buildClock, buildToast];
+
+const perm = new Uint32Array(N);
+{ const R = rng(99); for (let i = 0; i < N; i++) perm[i] = i; for (let i = N - 1; i > 0; i--) { const j = (R() * (i + 1)) | 0, t = perm[i]; perm[i] = perm[j]; perm[j] = t; } }
+const shapeBuf = SHAPES.map(() => null);
+function shapeBuffers(k) {                                // built the first time a shape is asked for
+  if (shapeBuf[k]) return shapeBuf[k];
+  const B = Builder(1000 + k * 77);
+  builders[k](B);
+  const sc = SHAPES[k].sc;
+  const P = new Float32Array(N * 4), C = new Uint8Array(N * 4);
+  for (let i = 0; i < N; i++) { const s = perm[i] * 4, d = i * 4; P[d] = B.P[s] * sc; P[d + 1] = B.P[s + 1] * sc; P[d + 2] = B.P[s + 2] * sc; P[d + 3] = B.P[s + 3]; C[d] = B.C[s]; C[d + 1] = B.C[s + 1]; C[d + 2] = B.C[s + 2]; C[d + 3] = B.C[s + 3]; }
+  const pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pb); gl.bufferData(gl.ARRAY_BUFFER, P, gl.STATIC_DRAW);
+  const cb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, cb); gl.bufferData(gl.ARRAY_BUFFER, C, gl.STATIC_DRAW);
+  return (shapeBuf[k] = { pb, cb });
+}
+const seedBuf = gl.createBuffer();
+{ const R = rng(7), S = new Float32Array(N * 4); for (let i = 0; i < N * 4; i++) S[i] = R(); gl.bindBuffer(gl.ARRAY_BUFFER, seedBuf); gl.bufferData(gl.ARRAY_BUFFER, S, gl.STATIC_DRAW); }
+const skyWide = buildSky(['Happy New Year'], 1600, 300, 300);
+const dustVAO = gl.createVertexArray();
+function bindShapes(a, b) {
+  const A = shapeBuffers(a), Bb = shapeBuffers(b);
+  gl.bindVertexArray(dustVAO);
+  const attr = (loc, buf, type, norm) => { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 4, type, norm, 0, 0); };
+  attr(0, A.pb, gl.FLOAT, false); attr(1, A.cb, gl.UNSIGNED_BYTE, true);
+  attr(2, Bb.pb, gl.FLOAT, false); attr(3, Bb.cb, gl.UNSIGNED_BYTE, true);
+  attr(4, seedBuf, gl.FLOAT, false);
+  gl.bindVertexArray(null);
+}
+
+// ───────── state ─────────
+let cur = Math.max(0, SHAPES.findIndex(s => s.id === (location.hash || '').slice(1)));
+if (!location.hash && saved.shape >= 0 && saved.shape < SHAPES.length) cur = saved.shape | 0;
+if (TEST && TEST.shape !== undefined) cur = TEST.shape;
+let next = cur, morph = 0, morphing = false, queued = -1;
+const MORPH_S = 3.6;
+bindShapes(cur, cur);
+const cam = { yaw: 0, pitch: 0.02, dist: SHAPES[cur].dist, cy: SHAPES[cur].c, vy: 0, vp: 0, zoom: 1 };
+const ORB = 2.0;                             // the camera circles a low point and looks above it, so most of the frame is sky
+const glow = SHAPES[cur].glow.slice();
+const pulses = new Float32Array(16), rips = new Float32Array(16), fws = new Float32Array(32), fwCols = new Float32Array(24), fwKind = new Float32Array(8), flash = [0, 0, 0];
+for (let i = 0; i < 4; i++) { pulses[i * 4 + 3] = -100; rips[i * 4 + 2] = -100; }
+for (let i = 0; i < 8; i++) fws[i * 4 + 3] = -100;
+let pi = 0, ri = 0, fi = 0, time = 0, lastTouch = -100, push = 0, pushTarget = 0, nextShow = 1.2, fitK = 1, skyYaw = 0;
+const ray = { o: [0, 5, 20], d: [0, 0, -1] };
+let MOON = null;
+
+// ───────── render targets ─────────
+let W = 0, H = 0, scale = 1, scene = null, refl = null, chain = [];
+const MAXPT = Math.min(gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1] || 64, 140);
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.6 : 2) * scale;
+  const w = Math.max(2, Math.round(canvas.clientWidth * dpr)), h = Math.max(2, Math.round(canvas.clientHeight * dpr));
+  if (w === W && h === H) return;
+  W = w; H = h; canvas.width = W; canvas.height = H;
+  freeRT(scene); freeRT(refl); chain.forEach(freeRT);
+  scene = rt(W, H); refl = rt(W >> 1, H >> 1); chain = [];
+  let cw = W >> 1, ch = H >> 1;
+  for (let i = 0; i < 6 && cw > 4 && ch > 4; i++) { chain.push(rt(cw, ch)); cw >>= 1; ch >>= 1; }
+}
+
+// ───────── camera ─────────
+const VP = new Float32Array(16), camRot = new Float32Array(9), camPos = [0, 0, 0];
+let tanY = 0, tanX = 0, fwd = [0, 0, -1], right = [1, 0, 0], up = [0, 1, 0];
+function camera() {
+  const aspect = W / H, tall = clamp((1 - aspect) / 0.5, 0, 1), fov = mix(38, 56, tall) * Math.PI / 180;   // a tall frame gets a wider lens, so the sky keeps its share
+  tanY = Math.tan(fov / 2); tanX = tanY * aspect;
+  const fit = Math.max(1, 0.337 / tanX);
+  fitK = fit;
+  const d = cam.dist * cam.zoom * fit, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  camPos[0] = Math.sin(cam.yaw) * cp * d; camPos[1] = Math.max(0.5, ORB + sp * d); camPos[2] = Math.cos(cam.yaw) * cp * d;
+  let fx = -camPos[0], fy = ORB + cam.dist * fit * (0.02 + Math.tan(fov * mix(0.16, 0.20, tall))) - camPos[1], fz = -camPos[2]; const fl = Math.hypot(fx, fy, fz); fx /= fl; fy /= fl; fz /= fl;
+  let rx = -fz, rz = fx; const rl = Math.hypot(rx, rz); rx /= rl; rz /= rl;         // right = f × up
+  const ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;                          // up = r × f
+  fwd = [fx, fy, fz]; right = [rx, 0, rz]; up = [ux, uy, uz];
+  camRot.set([rx, 0, rz, ux, uy, uz, -fx, -fy, -fz]);
+  const n = 0.2, f = 400, a = 1 / tanX, b = 1 / tanY, c = (f + n) / (n - f), e = 2 * f * n / (n - f);
+  const tx = -(rx * camPos[0] + rz * camPos[2]), tyy = -(ux * camPos[0] + uy * camPos[1] + uz * camPos[2]), tz = fx * camPos[0] + fy * camPos[1] + fz * camPos[2];
+  // VP = P · V, column-major
+  VP.set([a * rx, b * ux, -c * fx, fx, 0, b * uy, -c * fy, fy, a * rz, b * uz, -c * fz, fz, a * tx, b * tyy, c * tz + e, -tz]);
+  return Math.hypot(camPos[0], camPos[1] - cam.cy, camPos[2]);
+}
+function rayAt(px, py) {
+  const r = canvas.getBoundingClientRect(), x = ((px - r.left) / r.width * 2 - 1) * tanX, y = (1 - (py - r.top) / r.height * 2) * tanY;
+  const d = [right[0] * x + up[0] * y + fwd[0], right[1] * x + up[1] * y + fwd[1], right[2] * x + up[2] * y + fwd[2]], l = Math.hypot(...d);
+  return { o: camPos.slice(), d: d.map(v => v / l) };
+}
+
+// ───────── things that happen on a tap ─────────
+function pulse(x, y, z) { pulses.set([x, y, z, time], pi * 4); pi = (pi + 1) % 4; }
+function ripple(x, z) { rips.set([x, z, time, 0], ri * 4); ri = (ri + 1) % 4; }
+function firework(x, y, z, delay) {
+  const pal = [GOLD, [1.0, 0.25, 0.55], TEAL, ICE, ROSE, VIOLET, [1.0, 0.62, 0.30], SILVER], r = Math.random();
+  const kind = r < 0.55 ? 0 : r < 0.75 ? 1 : 2, c = kind === 2 ? [1.0, 0.62, 0.80] : pal[(Math.random() * pal.length) | 0];
+  fws.set([x, y, z, time + delay], fi * 4); fwCols.set(c, fi * 3); fwKind[fi] = kind; fi = (fi + 1) % 8;
+}
+function tap(px, py) {
+  const r = rayAt(px, py), C = [0, cam.cy, 0];
+  const tc = (C[0] - r.o[0]) * r.d[0] + (C[1] - r.o[1]) * r.d[1] + (C[2] - r.o[2]) * r.d[2];
+  const P = [r.o[0] + r.d[0] * tc, r.o[1] + r.d[1] * tc, r.o[2] + r.d[2] * tc];
+  if (Math.hypot(P[0] - C[0], P[1] - C[1], P[2] - C[2]) < 4.6 && P[1] > 0.2 && P[1] < 8.5) { pulse(P[0], P[1], P[2]); chime(0); return; }
+  if (r.d[1] < -0.01) {
+    const t = -r.o[1] / r.d[1];
+    if (t < 140) { const x = r.o[0] + r.d[0] * t, z = r.o[2] + r.d[2] * t; ripple(x, z); if (Math.hypot(x, z) < 12) pulse(x, 0, z); chime(1); return; }
+  }
+  const d = 26 + Math.random() * 8;
+  firework(r.o[0] + r.d[0] * d, Math.max(6, r.o[1] + r.d[1] * d), r.o[2] + r.d[2] * d, 0.45); chime(2);
+}
+
+// ───────── morphing ─────────
+const ui = { go: $('go'), ring: $('ring'), cap: $('cap'), pname: $('pname'), pline: $('pline'), live: $('live'), shapes: $('shapes'), snd: $('snd') };
+SHAPES.forEach((s, i) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = s.label; b.addEventListener('click', () => goTo(i));
+  ui.shapes.appendChild(b); s.btn = b;
+});
+function label() {
+  const s = SHAPES[morphing ? next : cur], n = SHAPES[((morphing ? next : cur) + 1) % SHAPES.length];
+  ui.pname.textContent = s.name; ui.pline.textContent = s.line;
+  ui.cap.textContent = n.label;
+  ui.go.setAttribute('aria-label', 'Transform ' + n.to);
+  root.style.setProperty('--accent', s.css);
+  SHAPES.forEach((x, i) => x.btn.setAttribute('aria-current', i === (morphing ? next : cur) ? 'true' : 'false'));
+}
+function goTo(k) {
+  root.classList.add('used');
+  if (morphing) { queued = k; return; }
+  if (k === cur) return;
+  next = k; morph = 0; morphing = true;
+  bindShapes(cur, next);
+  root.classList.add('morphing'); ui.go.setAttribute('aria-disabled', 'true');
+  setTimeout(label, 700);
+  ui.live.textContent = SHAPES[k].name + '. ' + SHAPES[k].line;
+  try { history.replaceState(null, '', '#' + SHAPES[k].id); } catch (e) {}
+  shimmer();
+}
+function endMorph() {
+  cur = next; morph = 0; morphing = false;
+  bindShapes(cur, cur);
+  root.classList.remove('morphing'); ui.go.setAttribute('aria-disabled', 'false');
+  ui.ring.style.strokeDashoffset = 289;
+  label();
+  pulse(0, SHAPES[cur].c, 0);
+  if (queued >= 0) { const q = queued; queued = -1; goTo(q); }
+}
+ui.go.addEventListener('click', () => goTo(((morphing ? next : cur) + 1) % SHAPES.length));
+addEventListener('hashchange', () => { const k = SHAPES.findIndex(s => s.id === location.hash.slice(1)); if (k >= 0 && k !== (morphing ? next : cur)) goTo(k); });
+window.claude?.hot?.snapshot?.(() => ({ shape: morphing ? next : cur }));
+label();
+
+// ───────── sound: a music box, off until asked ─────────
+let ac = null, master = null, soundOn = false, tune = 0;
+function bell(freq, when, vol, len) {
+  if (!ac) return;
+  [[1, 1], [2.76, 0.34], [5.4, 0.14]].forEach(([m, a]) => {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.value = freq * m;
+    g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(vol * a, when + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, when + len / m);
+    o.connect(g); g.connect(master); o.start(when); o.stop(when + len / m + 0.05);
+  });
+}
+const SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.5];
+function chime(kind) { if (!soundOn) return; const f = SCALE[(Math.random() * SCALE.length) | 0] * (kind === 2 ? 0.5 : kind === 1 ? 2 : 1); bell(f, ac.currentTime, 0.16, 2.2); if (kind === 2) bell(f * 1.5, ac.currentTime + 0.12, 0.10, 2.0); }
+function shimmer() { if (!soundOn) return; for (let i = 0; i < 9; i++) bell(SCALE[i % SCALE.length] * 2, ac.currentTime + i * 0.11 + Math.random() * 0.03, 0.05, 1.6); }
+// "Auld Lang Syne" (traditional Scottish air), as pitch in semitones above middle C and length in beats
+const VERSE = [[0, 1.5], [0, .5], [0, 1], [4, 1], [2, 1.5], [0, .5], [2, 1], [4, 1], [0, 1.5], [0, .5], [4, 1], [7, 1], [9, 3]];
+const TAIL = [[7, 1.5], [4, .5], [4, 1], [0, 1], [2, 1.5], [0, .5], [2, 1], [4, 1], [0, 1.5], [-3, .5], [-3, 1], [-5, 1], [0, 3]];
+const SONG = [[-5, 1], ...VERSE, [9, 1], ...TAIL, [9, 1], [7, 1.5], [4, .5], [4, 1], [0, 1], [2, 1.5], [0, .5], [2, 1], [9, 1], [7, 1.5], [4, .5], [4, 1], [7, 1], [9, 3], [12, 1], ...TAIL];
+function playSong() {
+  if (!soundOn || !ac) return;
+  const beat = 0.50; let t = ac.currentTime + 0.3;
+  for (const [p, l] of SONG) { bell(261.63 * 2 ** ((p + 12) / 12), t, 0.085, 1.4 + l * 0.7); t += l * beat; }
+  tune = setTimeout(playSong, (t - ac.currentTime + 3) * 1000);
+}
+ui.snd.addEventListener('click', () => {
+  try {
+    if (!ac) {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      master = ac.createGain(); master.gain.value = 0.9;
+      const dl = ac.createDelay(1), fb = ac.createGain(); dl.delayTime.value = 0.31; fb.gain.value = 0.32;
+      master.connect(ac.destination); master.connect(dl); dl.connect(fb); fb.connect(dl); fb.connect(ac.destination);
+    }
+    soundOn = !soundOn;
+    if (soundOn) { ac.resume(); playSong(); } else { clearTimeout(tune); ac.suspend(); }
+  } catch (e) { soundOn = false; }
+  ui.snd.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+  ui.snd.textContent = soundOn ? 'Sound on' : 'Sound off';
+});
+
+// ───────── input ─────────
+const ptrs = new Map(); let downAt = 0, moved = 0, pinch = 0;
+canvas.addEventListener('pointerdown', e => {
+  canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 1) { downAt = performance.now(); moved = 0; }
+  if (ptrs.size === 2) { const p = [...ptrs.values()]; pinch = Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]); moved = 99; }
+  lastTouch = time;
+});
+canvas.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId);
+  const r = rayAt(e.clientX, e.clientY); ray.o = r.o; ray.d = r.d; pushTarget = 1; lastTouch = Math.max(lastTouch, time - 20);
+  if (!p) return;
+  const dx = e.clientX - p[0], dy = e.clientY - p[1];
+  p[0] = e.clientX; p[1] = e.clientY;
+  if (ptrs.size === 2) {
+    const q = [...ptrs.values()], d = Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]);
+    if (pinch > 0) cam.zoom = clamp(cam.zoom * pinch / d, 0.5, 1.8);
+    pinch = d;
+  } else {
+    moved += Math.abs(dx) + Math.abs(dy);
+    if (moved > 6) { cam.vy = -dx * 0.0052; cam.vp = dy * 0.0042; cam.yaw += cam.vy; cam.pitch = clamp(cam.pitch + cam.vp, 0.0, 1.15); root.classList.add('used'); }
+  }
+  lastTouch = time;
+});
+const lift = e => {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  if (e.type === 'pointerup' && ptrs.size === 0 && moved <= 6 && performance.now() - downAt < 450) { tap(e.clientX, e.clientY); root.classList.add('used'); }
+  if (e.pointerType !== 'mouse') pushTarget = 0;
+  pinch = 0;
+};
+canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
+canvas.addEventListener('pointerleave', () => { pushTarget = 0; });
+canvas.addEventListener('wheel', e => { e.preventDefault(); cam.zoom = clamp(cam.zoom * Math.exp(e.deltaY * 0.0011), 0.5, 1.8); lastTouch = time; }, { passive: false });
+addEventListener('keydown', e => {
+  if (e.target !== document.body && e.target !== canvas) return;
+  const k = morphing ? next : cur;
+  if (e.key === 'ArrowRight') goTo((k + 1) % SHAPES.length);
+  else if (e.key === 'ArrowLeft') goTo((k + SHAPES.length - 1) % SHAPES.length);
+  else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); goTo((k + 1) % SHAPES.length); }
+});
+
+// ───────── frame ─────────
+function fullscreen() { gl.bindVertexArray(emptyVAO); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+function drawDust(mirror, focus, px, rotA, rotB) {
+  const u = pDust.u;
+  gl.useProgram(pDust.p);
+  gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uCam, camPos);
+  gl.uniform3fv(u.uRayO, ray.o); gl.uniform3fv(u.uRayD, ray.d);
+  gl.uniform1f(u.uTime, time); gl.uniform1f(u.uMorph, morphing ? morph : 0); gl.uniform1f(u.uPx, px); gl.uniform1f(u.uFocus, focus);
+  gl.uniform1f(u.uAper, 0.055); gl.uniform1f(u.uMaxPt, MAXPT); gl.uniform1f(u.uMirror, mirror); gl.uniform1f(u.uPush, push);
+  gl.uniform1f(u.uGain, (HDR ? 1 : 0.6) * Math.sqrt(170000 / N) * 0.27);
+  gl.uniform3fv(u.uRotA, rotA); gl.uniform3fv(u.uRotB, rotB); gl.uniform4fv(u.uPulse, pulses);
+  gl.bindVertexArray(dustVAO); gl.drawArrays(gl.POINTS, 0, N);
+}
+function drawFw(mirror, px) {
+  const u = pFw.u;
+  gl.useProgram(pFw.p);
+  gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uCam, camPos);
+  gl.uniform1f(u.uTime, time); gl.uniform1f(u.uPx, px); gl.uniform1f(u.uMaxPt, MAXPT); gl.uniform1f(u.uMirror, mirror);
+  gl.uniform4fv(u.uFw, fws); gl.uniform3fv(u.uFwCol, fwCols); gl.uniform1fv(u.uFwK, fwKind);
+  gl.bindVertexArray(emptyVAO); gl.drawArrays(gl.POINTS, 0, FW_N);
+}
+const sky = { anchor: [0, 20, -34], right: [1, 0, 0], scale: 14, vao: null };
+function drawSky(mirror, px) {
+  const u = pSky.u;
+  gl.useProgram(pSky.p);
+  gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uCam, camPos); gl.uniform3fv(u.uAnchor, sky.anchor); gl.uniform3fv(u.uRight, sky.right); gl.uniform3fv(u.uFlash, flash);
+  gl.uniform1f(u.uTime, time); gl.uniform1f(u.uPx, px); gl.uniform1f(u.uMaxPt, MAXPT); gl.uniform1f(u.uMirror, mirror); gl.uniform1f(u.uScale, sky.scale);
+  gl.uniform1f(u.uReveal, clamp((time - 0.4) / 4.5, 0, 1));
+  gl.bindVertexArray(sky.vao); gl.drawArrays(gl.POINTS, 0, SKY_N);
+}
+function frame(dt) {
+  resize();
+  const A = SHAPES[cur], Bn = SHAPES[next], e = morphing ? smooth(morph) : 0;
+  // camera: glide after a drag, then drift on its own
+  if (ptrs.size === 0) {
+    cam.yaw += cam.vy; cam.pitch = clamp(cam.pitch + cam.vp, 0.0, 1.15);
+    const fr = Math.exp(-dt * 3.2); cam.vy *= fr; cam.vp *= fr;
+    const idle = smooth((time - lastTouch - 2.5) / 3);
+    if (!calm && idle > 0) {
+      const planar = (morphing ? Bn : A).planar;
+      if (planar) { let y = ((cam.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI; cam.yaw += (0.45 * Math.sin(time * 0.17) - y) * Math.min(1, dt * 0.5) * idle; }
+      else cam.yaw += dt * 0.06 * idle;
+      cam.pitch += (0.025 + 0.02 * Math.sin(time * 0.11) - cam.pitch) * Math.min(1, dt * 0.25) * idle;
+    }
+  }
+  cam.dist = mix(A.dist, Bn.dist, e); cam.cy = mix(A.c, Bn.c, e);
+  for (let i = 0; i < 3; i++) glow[i] = mix(A.glow[i], Bn.glow[i], e);
+  push += (pushTarget - push) * Math.min(1, dt * 5);
+  const focus = camera();
+  const px = H / (2 * tanY), ra = A.rot(time), rb = Bn.rot(time);
+  if (!MOON) {                                             // the crescent hangs to the right of the opening view, as far out as the frame allows
+    const a = Math.min(0.37, Math.atan(tanX) * 0.72), el = 0.215;
+    MOON = [Math.sin(a) * Math.cos(el), Math.sin(el), -Math.cos(a) * Math.cos(el)];
+    skyYaw = cam.yaw;
+  }
+  // the greeting hangs beyond the sculpture and swings round after the camera, a little late
+  const portrait = W / H < 0.95, reach = 34 + cam.dist * fitK;
+  skyYaw += (cam.yaw - skyYaw) * Math.min(1, dt * 1.6);
+  sky.vao = skyWide;
+  sky.scale = Math.min(15.5, tanX * reach * (portrait ? 0.80 : 0.46));
+  sky.anchor = [-Math.sin(skyYaw) * 34, 2.4 + reach * Math.tan(0.185), -Math.cos(skyYaw) * 34];           // just clear of the tallest towers
+  sky.right = [Math.cos(skyYaw), 0, -Math.sin(skyYaw)];
+  if (time > nextShow && !TEST) {                          // the show: a shell every second or two, sometimes a pair
+    const shots = Math.random() < 0.3 ? 2 : 1;
+    for (let k = 0; k < shots; k++) {
+      const a = cam.yaw + Math.PI + (Math.random() - 0.5) * 1.5, d = 26 + Math.random() * 16;
+      firework(Math.sin(a) * d, 9 + Math.random() * 11, Math.cos(a) * d, 0.75 + k * 0.25);
+    }
+    nextShow = time + (calm ? 3.5 : 1.0) + Math.random() * 2.2;
+  }
+  flash[0] = flash[1] = flash[2] = 0;                      // each burst lights the snow and the haze for a moment
+  for (let i = 0; i < 8; i++) {
+    const age = time - fws[i * 4 + 3];
+    if (age > 0 && age < 1.5) { const k = Math.exp(-age * 3.2) * 0.6; flash[0] += fwCols[i * 3] * k; flash[1] += fwCols[i * 3 + 1] * k; flash[2] += fwCols[i * 3 + 2] * k; }
+  }
+
+  gl.disable(gl.DEPTH_TEST);
+  // 1 · the stardust as the water sees it
+  gl.bindFramebuffer(gl.FRAMEBUFFER, refl.fbo); gl.viewport(0, 0, refl.w, refl.h);
+  gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+  drawDust(-1, focus, px * 0.5, ra, rb); drawFw(-1, px * 0.5); drawSky(-1, px * 0.5);
+  // 2 · the night, then everything that glows
+  gl.bindFramebuffer(gl.FRAMEBUFFER, scene.fbo); gl.viewport(0, 0, W, H);
+  gl.disable(gl.BLEND);
+  gl.useProgram(pBG.p);
+  gl.uniformMatrix3fv(pBG.u.uCamRot, false, camRot); gl.uniform3fv(pBG.u.uCam, camPos); gl.uniform3fv(pBG.u.uMoon, MOON);
+  gl.uniform3fv(pBG.u.uGlowCol, glow); gl.uniform2f(pBG.u.uTan, tanX, tanY); gl.uniform1f(pBG.u.uTime, time); gl.uniform1f(pBG.u.uPixA, 2 * tanY / H);
+  gl.uniform4fv(pBG.u.uRip, rips); gl.uniform3fv(pBG.u.uFlash, flash); bindTex(0, refl.tex, pBG.u.uRefl);
+  fullscreen();
+  gl.enable(gl.BLEND);
+  drawDust(1, focus, px, ra, rb);
+  gl.useProgram(pSnow.p);
+  gl.uniformMatrix4fv(pSnow.u.uVP, false, VP); gl.uniform3fv(pSnow.u.uCam, camPos); gl.uniform3f(pSnow.u.uGlowCol, glow[0] * 0.12, glow[1] * 0.12, glow[2] * 0.12);
+  gl.uniform1f(pSnow.u.uTime, time); gl.uniform1f(pSnow.u.uPx, px); gl.uniform1f(pSnow.u.uFocus, focus); gl.uniform1f(pSnow.u.uAper, 0.10); gl.uniform1f(pSnow.u.uMaxPt, MAXPT);
+  gl.bindVertexArray(emptyVAO); gl.drawArrays(gl.POINTS, 0, SNOW_N);
+  drawFw(1, px); drawSky(1, px);
+  gl.disable(gl.BLEND);
+  // 3 · bloom
+  gl.useProgram(pDown.p);
+  let src = scene;
+  chain.forEach((d, i) => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, d.fbo); gl.viewport(0, 0, d.w, d.h);
+    gl.uniform2f(pDown.u.uTexel, 1 / src.w, 1 / src.h); gl.uniform1f(pDown.u.uFirst, i === 0 ? 1 : 0); bindTex(0, src.tex, pDown.u.uTex);
+    fullscreen(); src = d;
+  });
+  gl.useProgram(pUp.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+  for (let i = chain.length - 1; i > 0; i--) {
+    const s = chain[i], d = chain[i - 1];
+    gl.bindFramebuffer(gl.FRAMEBUFFER, d.fbo); gl.viewport(0, 0, d.w, d.h);
+    gl.uniform2f(pUp.u.uTexel, 1 / s.w, 1 / s.h); gl.uniform1f(pUp.u.uK, 0.85); bindTex(0, s.tex, pUp.u.uTex);
+    fullscreen();
+  }
+  gl.disable(gl.BLEND);
+  // 4 · grade
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
+  gl.useProgram(pFinal.p);
+  bindTex(0, scene.tex, pFinal.u.uScene); bindTex(1, chain[0].tex, pFinal.u.uBloom);
+  gl.uniform1f(pFinal.u.uTime, time); gl.uniform1f(pFinal.u.uExpo, 1.25);
+  fullscreen();
+}
+
+if (TEST) {                                               // offline stills: no loop, one frame per call
+  window.__frame = (t, m, to) => {
+    time = t;
+    if (to !== undefined && to !== cur) { next = to; morphing = true; morph = m; bindShapes(cur, next); } else { morphing = false; next = cur; bindShapes(cur, cur); }
+    if (TEST.yaw !== undefined) cam.yaw = TEST.yaw;
+    if (TEST.pitch !== undefined) cam.pitch = TEST.pitch;
+    lastTouch = t; frame(0.016); gl.finish();
+  };
+  window.__tap = (x, y) => tap(x, y);
+  window.__show = t => { time = t; for (let k = 0; k < 5; k++) { const a = Math.PI + (k - 2) * 0.33; firework(Math.sin(a) * (28 + k * 3), 10 + (k * 37 % 10), Math.cos(a) * (28 + k * 3), 0.9 - k * 0.3); } };
+  window.__set = o => Object.assign(cam, o);
+  return;
+}
+let last = performance.now(), slow = 0, fast = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const raw = (now - last) / 1000; last = now;
+  if (document.hidden) return;
+  const dt = Math.min(raw, 0.05);
+  time += dt;
+  if (morphing) {
+    morph += dt / MORPH_S;
+    ui.ring.style.strokeDashoffset = 289 * (1 - clamp(morph, 0, 1));
+    if (morph >= 1) endMorph();
+  }
+  frame(dt);
+  // if the device cannot keep up, draw fewer pixels rather than drop frames
+  if (raw > 0.030) { if (++slow > 40 && scale > 0.55) { scale *= 0.85; slow = 0; } } else if (raw < 0.020) { slow = Math.max(0, slow - 1); }
+}
+requestAnimationFrame(loop);
+}
+
+// the lettering is sampled from text drawn in the page's own faces, so wait for them briefly
+function boot(d) {
+  let done = false; const go = () => { if (!done) { done = true; start(d); } };
+  try { Promise.all(['italic 600 80px "Cormorant Garamond"', '600 80px Cinzel'].map(f => document.fonts.load(f))).then(go, go); } catch (e) { go(); }
+  setTimeout(go, 1600);
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+})();
+</script>
+</body>
+</html>
